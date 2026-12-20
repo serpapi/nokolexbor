@@ -29,6 +29,17 @@ VALUE cNokolexborCharacterData;
 
 extern rb_data_type_t nl_document_type;
 
+const rb_data_type_t nl_node_type = {
+    "Nokolexbor::Node",
+    {
+        0,
+        0,
+    },
+    0,
+    0,
+    RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
 VALUE
 nl_rb_node_create(lxb_dom_node_t *node, VALUE rb_document)
 {
@@ -76,7 +87,7 @@ nl_rb_node_create(lxb_dom_node_t *node, VALUE rb_document)
     rb_class = cNokolexborNode;
   }
 
-  VALUE ret = Data_Wrap_Struct(rb_class, NULL, NULL, node);
+  VALUE ret = TypedData_Wrap_Struct(rb_class, &nl_node_type, node);
   rb_iv_set(ret, "@document", rb_document);
   return ret;
 }
@@ -88,7 +99,7 @@ nl_rb_node_unwrap(VALUE rb_node)
   if (rb_obj_is_kind_of(rb_node, cNokolexborDocument)) {
     TypedData_Get_Struct(rb_node, lxb_dom_node_t, &nl_document_type, node);
   } else {
-    Data_Get_Struct(rb_node, lxb_dom_node_t, node);
+    TypedData_Get_Struct(rb_node, lxb_dom_node_t, &nl_node_type, node);
   }
   return node;
 }
