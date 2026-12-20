@@ -1,123 +1,181 @@
-diff --git a/source/lexbor/selectors/selectors.c b/source/lexbor/selectors/selectors.c
-index 37b825e..3fec327 100644
---- a/source/lexbor/selectors/selectors.c
-+++ b/source/lexbor/selectors/selectors.c
-@@ -87,6 +87,16 @@ static lxb_status_t
- lxb_selectors_first_match(lxb_dom_node_t *node,
-                           lxb_css_selector_specificity_t *spec, void *ctx);
- 
-+static bool
-+lxb_selectors_match_chain_rtl(lxb_selectors_t *selectors,
-+                              lxb_css_selector_t *selector,
-+                              lxb_dom_node_t *node);
-+
-+static bool
-+lxb_selectors_match_node_rtl(lxb_selectors_t *selectors,
-+                             lxb_dom_node_t *node,
-+                             lxb_css_selector_list_t *list);
-+
- 
- lxb_selectors_t *
- lxb_selectors_create(void)
-@@ -1254,6 +1264,106 @@ lxb_selectors_pseudo_class(lxb_css_selector_t *selector, lxb_dom_node_t *node)
-     return false;
- }
+diff --git i/source/lexbor/selectors/selectors.c w/source/lexbor/selectors/selectors.c
+index fef05d3..2aa34cb 100644
+--- i/source/lexbor/selectors/selectors.c
++++ w/source/lexbor/selectors/selectors.c
+@@ -49,6 +49,181 @@ lxb_selectors_match_class(const lexbor_str_t *target, const lexbor_str_t *src,
+ static bool
+ lxb_selectors_pseudo_class(lxb_css_selector_t *selector, lxb_dom_node_t *node);
  
 +/*
-+ * Recursively match a selector chain (right-to-left) anchored at `node`,
-+ * with backtracking: when a combinator has multiple candidate elements
-+ * (descendant, following sibling), each candidate is tried until the rest
-+ * of the chain matches.
++ * Build a cached RTL entry chain for each selector in `list`.
++ * Combinators (descendant, child, sibling, following) are traversed right-to-left,
++ * while simple selectors inside each compound selector (CLOSE) are ordered
++ * left-to-right so cheap tag/class checks run before expensive :has()/:not()/:is().
++ * The combinator to the next compound group to the left is stored in `entry->next`
++ * as a cast of `lxb_css_selector_combinator_t` on the last entry of each group,
++ * while `entry->prev` links the ordered evaluation chain.
 + */
-+static bool
-+lxb_selectors_match_chain_rtl(lxb_selectors_t *selectors,
-+                              lxb_css_selector_t *selector,
-+                              lxb_dom_node_t *node)
++static lxb_selectors_entry_child_t *
++lxb_selectors_build_rtl_children(lxb_selectors_t *selectors,
++                                 lxb_css_selector_list_t *list)
 +{
-+    lxb_css_selector_t *prev;
-+    lxb_dom_node_t *cur;
-+    lxb_selectors_entry_t tmp_entry;
++    lxb_selectors_entry_child_t *head = NULL, *tail = NULL, *child;
++    lxb_selectors_entry_t *cur_entry, *new_entry;
++    lxb_css_selector_t *group_end, *group_start, *sel;
++    lxb_css_selector_combinator_t group_comb;
 +
-+    memset(&tmp_entry, 0, sizeof(tmp_entry));
-+    tmp_entry.selector = selector;
-+
-+    if (!lxb_selectors_match(selectors, &tmp_entry, selector, node)) {
-+        return false;
-+    }
-+
-+    prev = selector->prev;
-+    if (prev == NULL) {
-+        return true;
-+    }
-+
-+    switch (selector->combinator) {
-+        case LXB_CSS_SELECTOR_COMBINATOR_CLOSE:
-+            /* Same node - check prev selector on same element. */
-+            return lxb_selectors_match_chain_rtl(selectors, prev, node);
-+
-+        case LXB_CSS_SELECTOR_COMBINATOR_DESCENDANT:
-+            /* node is a descendant of prev - try each ancestor. */
-+            for (cur = node->parent; cur != NULL; cur = cur->parent) {
-+                if (cur->type == LXB_DOM_NODE_TYPE_ELEMENT
-+                    && lxb_selectors_match_chain_rtl(selectors, prev, cur))
-+                {
-+                    return true;
-+                }
-+            }
-+            return false;
-+
-+        case LXB_CSS_SELECTOR_COMBINATOR_CHILD:
-+            /* node is a child of prev - check parent. */
-+            cur = node->parent;
-+            return cur != NULL
-+                   && cur->type == LXB_DOM_NODE_TYPE_ELEMENT
-+                   && lxb_selectors_match_chain_rtl(selectors, prev, cur);
-+
-+        case LXB_CSS_SELECTOR_COMBINATOR_SIBLING:
-+            /* node is adjacent to prev (+) - preceding element. */
-+            cur = node->prev;
-+            while (cur != NULL && cur->type != LXB_DOM_NODE_TYPE_ELEMENT) {
-+                cur = cur->prev;
-+            }
-+            return cur != NULL
-+                   && lxb_selectors_match_chain_rtl(selectors, prev, cur);
-+
-+        case LXB_CSS_SELECTOR_COMBINATOR_FOLLOWING:
-+            /* node follows prev (~) - try each preceding sibling. */
-+            for (cur = node->prev; cur != NULL; cur = cur->prev) {
-+                if (cur->type == LXB_DOM_NODE_TYPE_ELEMENT
-+                    && lxb_selectors_match_chain_rtl(selectors, prev, cur))
-+                {
-+                    return true;
-+                }
-+            }
-+            return false;
-+
-+        default:
-+            return false;
-+    }
-+}
-+
-+/*
-+ * Match a node against a selector list using right-to-left evaluation.
-+ * This is needed for :not(), :is(), :where() etc. where we test a specific
-+ * node against a selector that may contain sibling/following combinators.
-+ *
-+ * The left-to-right algorithm (lxb_selectors_next) can't correctly test
-+ * whether a node matches "A ~ B" because it searches forward from the node
-+ * for A, but A should be BEFORE the node.
-+ */
-+static bool
-+lxb_selectors_match_node_rtl(lxb_selectors_t *selectors,
-+                             lxb_dom_node_t *node,
-+                             lxb_css_selector_list_t *list)
-+{
 +    while (list != NULL) {
-+        if (lxb_selectors_match_chain_rtl(selectors, list->last, node)) {
-+            return true;
++        child = lexbor_dobject_calloc(selectors->chld);
++        if (child == NULL) {
++            return NULL;
++        }
++
++        cur_entry = NULL;
++        group_end = list->last;
++
++        while (group_end != NULL) {
++            group_start = group_end;
++            while (group_start->prev != NULL
++                   && group_start->combinator == LXB_CSS_SELECTOR_COMBINATOR_CLOSE)
++            {
++                group_start = group_start->prev;
++            }
++
++            group_comb = (group_start->prev != NULL)
++                         ? group_start->combinator
++                         : LXB_CSS_SELECTOR_COMBINATOR_CLOSE;
++
++            for (sel = group_start; ; sel = sel->next) {
++                new_entry = lexbor_dobject_calloc(selectors->objs);
++                if (new_entry == NULL) {
++                    return NULL;
++                }
++                new_entry->selector = sel;
++                new_entry->next = (lxb_selectors_entry_t *)(uintptr_t)
++                    ((sel == group_end) ? group_comb : LXB_CSS_SELECTOR_COMBINATOR_CLOSE);
++
++                if (cur_entry == NULL) {
++                    child->entry = new_entry;
++                }
++                else {
++                    cur_entry->prev = new_entry;
++                }
++                cur_entry = new_entry;
++
++                if (sel == group_end) {
++                    break;
++                }
++            }
++
++            group_end = group_start->prev;
++        }
++
++        if (tail == NULL) {
++            head = tail = child;
++        }
++        else {
++            tail->next = child;
++            tail = child;
 +        }
 +
 +        list = list->next;
++    }
++
++    return head;
++}
++
++static bool
++lxb_selectors_match_chain_rtl(lxb_selectors_t *selectors,
++                              lxb_selectors_entry_t *entry,
++                              lxb_dom_node_t *node)
++{
++    lxb_dom_node_t *cur;
++    lxb_css_selector_combinator_t comb;
++
++    for (;;) {
++        if (!lxb_selectors_match(selectors, entry, entry->selector, node)) {
++            return false;
++        }
++
++        if (entry->prev == NULL) {
++            return true;
++        }
++
++        comb = (lxb_css_selector_combinator_t)(uintptr_t)entry->next;
++
++        switch (comb) {
++            case LXB_CSS_SELECTOR_COMBINATOR_CLOSE:
++                entry = entry->prev;
++                continue;
++
++            case LXB_CSS_SELECTOR_COMBINATOR_DESCENDANT:
++                for (cur = node->parent; cur != NULL; cur = cur->parent) {
++                    if (cur->type == LXB_DOM_NODE_TYPE_ELEMENT
++                        && lxb_selectors_match_chain_rtl(selectors, entry->prev, cur))
++                    {
++                        return true;
++                    }
++                }
++                return false;
++
++            case LXB_CSS_SELECTOR_COMBINATOR_CHILD:
++                cur = node->parent;
++                if (cur == NULL || cur->type != LXB_DOM_NODE_TYPE_ELEMENT) {
++                    return false;
++                }
++                node = cur;
++                entry = entry->prev;
++                continue;
++
++            case LXB_CSS_SELECTOR_COMBINATOR_SIBLING:
++                cur = node->prev;
++                while (cur != NULL && cur->type != LXB_DOM_NODE_TYPE_ELEMENT) {
++                    cur = cur->prev;
++                }
++                if (cur == NULL) {
++                    return false;
++                }
++                node = cur;
++                entry = entry->prev;
++                continue;
++
++            case LXB_CSS_SELECTOR_COMBINATOR_FOLLOWING:
++                for (cur = node->prev; cur != NULL; cur = cur->prev) {
++                    if (cur->type == LXB_DOM_NODE_TYPE_ELEMENT
++                        && lxb_selectors_match_chain_rtl(selectors, entry->prev, cur))
++                    {
++                        return true;
++                    }
++                }
++                return false;
++
++            default:
++                return false;
++        }
++    }
++}
++
++static bool
++lxb_selectors_match_node_rtl(lxb_selectors_t *selectors,
++                             lxb_selectors_entry_t *entry,
++                             lxb_dom_node_t *node,
++                             lxb_css_selector_list_t *list)
++{
++    lxb_selectors_entry_child_t *child;
++
++    if (entry->child == NULL) {
++        entry->child = lxb_selectors_build_rtl_children(selectors, list);
++        if (entry->child == NULL) {
++            return false;
++        }
++    }
++
++    for (child = entry->child; child != NULL; child = child->next) {
++        if (child->entry != NULL
++            && lxb_selectors_match_chain_rtl(selectors, child->entry, node))
++        {
++            return true;
++        }
 +    }
 +
 +    return false;
@@ -126,7 +184,29 @@ index 37b825e..3fec327 100644
  static bool
  lxb_selectors_pseudo_class_function(lxb_selectors_t *selectors,
                                      lxb_css_selector_t *selector,
-@@ -1268,14 +1378,7 @@ lxb_selectors_pseudo_class_function(lxb_selectors_t *selectors,
+@@ -87,6 +262,21 @@ static lxb_status_t
+ lxb_selectors_first_match(lxb_dom_node_t *node,
+                           lxb_css_selector_specificity_t *spec, void *ctx);
+ 
++static lxb_selectors_entry_child_t *
++lxb_selectors_build_rtl_children(lxb_selectors_t *selectors,
++                                 lxb_css_selector_list_t *list);
++
++static bool
++lxb_selectors_match_chain_rtl(lxb_selectors_t *selectors,
++                              lxb_selectors_entry_t *entry,
++                              lxb_dom_node_t *node);
++
++static bool
++lxb_selectors_match_node_rtl(lxb_selectors_t *selectors,
++                             lxb_selectors_entry_t *entry,
++                             lxb_dom_node_t *node,
++                             lxb_css_selector_list_t *list);
++
+ 
+ lxb_selectors_t *
+ lxb_selectors_create(void)
+@@ -1238,14 +1428,7 @@ lxb_selectors_pseudo_class_function(lxb_selectors_t *selectors,
  
      switch (pseudo->type) {
          case LXB_CSS_SELECTOR_PSEUDO_CLASS_FUNCTION_CURRENT:
@@ -138,11 +218,11 @@ index 37b825e..3fec327 100644
 -            }
 -
 -            return found;
-+            return lxb_selectors_match_node_rtl(selectors, node, pseudo->data);
++            return lxb_selectors_match_node_rtl(selectors, entry, node, pseudo->data);
  
          case LXB_CSS_SELECTOR_PSEUDO_CLASS_FUNCTION_DIR:
              break;
-@@ -1291,27 +1394,13 @@ lxb_selectors_pseudo_class_function(lxb_selectors_t *selectors,
+@@ -1261,27 +1444,13 @@ lxb_selectors_pseudo_class_function(lxb_selectors_t *selectors,
              return found;
  
          case LXB_CSS_SELECTOR_PSEUDO_CLASS_FUNCTION_IS:
@@ -154,7 +234,7 @@ index 37b825e..3fec327 100644
 -            }
 -
 -            return found;
-+            return lxb_selectors_match_node_rtl(selectors, node, pseudo->data);
++            return lxb_selectors_match_node_rtl(selectors, entry, node, pseudo->data);
  
          case LXB_CSS_SELECTOR_PSEUDO_CLASS_FUNCTION_LANG:
              break;
@@ -168,7 +248,7 @@ index 37b825e..3fec327 100644
 -            }
 -
 -            return !found;
-+            return !lxb_selectors_match_node_rtl(selectors, node, pseudo->data);
++            return !lxb_selectors_match_node_rtl(selectors, entry, node, pseudo->data);
  
          case LXB_CSS_SELECTOR_PSEUDO_CLASS_FUNCTION_NTH_CHILD:
              index = 0;
