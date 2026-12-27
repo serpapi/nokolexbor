@@ -8,7 +8,7 @@ native_gemspec = eval(File.read 'nokolexbor.gemspec').tap do |spec|
   spec.metadata.delete('msys2_mingw_dependencies')
 end
 
-ENV['RUBY_CC_VERSION'] = '4.0.0:3.4.8:3.3.10:3.2.9:3.1.7'
+ENV['RUBY_CC_VERSION'] = '4.1.0:4.0.7:3.4.11:3.3.12:3.2.11:3.1.7'
 cross_platforms = %w[x86-mingw32 x64-mingw-ucrt x86_64-linux aarch64-linux x86_64-darwin arm64-darwin]
 
 Rake::ExtensionTask.new('nokolexbor', native_gemspec) do |ext|
