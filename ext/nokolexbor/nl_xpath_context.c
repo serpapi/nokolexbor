@@ -166,13 +166,9 @@ nl_xpath_context_register_variable(VALUE self, VALUE name, VALUE value)
 static VALUE
 xpath2ruby(xmlXPathObjectPtr c_xpath_object, xmlXPathContextPtr ctx, VALUE rb_document)
 {
-  VALUE rb_retval;
-
   switch (c_xpath_object->type) {
   case XPATH_STRING:
-    rb_retval = rb_utf8_str_new_cstr((const char *)c_xpath_object->stringval);
-    nl_xmlFree(c_xpath_object->stringval);
-    return rb_retval;
+    return rb_utf8_str_new_cstr((const char *)c_xpath_object->stringval);
 
   case XPATH_NODESET: {
     if (c_xpath_object->nodesetval == NULL) {

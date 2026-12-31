@@ -913,6 +913,24 @@ HTML
       _{ @root.xpath('.//text1()') }.must_raise Nokolexbor::XPath::SyntaxError
     end
 
+    it 'returns a string for string results' do
+      result = @doc.xpath('string(//h1[@class="inner"])')
+      _(result).must_equal 'Text'
+      _(result.encoding).must_equal Encoding::UTF_8
+      _(@root.xpath('string(.//h1[@class="top"]/@id)')).must_equal 'topid'
+      _(@doc.xpath('string(//missing)')).must_equal ''
+    end
+
+    it 'returns a float for number results' do
+      _(@doc.xpath('count(//h1)')).must_equal 2.0
+      _(@root.xpath('count(./h1)')).must_equal 1.0
+    end
+
+    it 'returns a boolean for boolean results' do
+      _(@doc.xpath('boolean(//h1)')).must_equal true
+      _(@doc.xpath('boolean(//missing)')).must_equal false
+    end
+
     it 'preceding axis from attribute node does not crash' do
       doc = Nokolexbor::HTML('<html><body><a>x</a><b id="y">y</b></body></html>')
       result = doc.xpath('//@id[preceding::*]')
