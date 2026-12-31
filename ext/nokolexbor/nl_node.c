@@ -29,7 +29,7 @@ VALUE cNokolexborCharacterData;
 
 extern rb_data_type_t nl_document_type;
 
-const rb_data_type_t nl_node_type = {
+static const rb_data_type_t nl_node_type = {
     "Nokolexbor::Node",
     {
         0,

@@ -45,6 +45,15 @@ nl_rb_node_set_unwrap(VALUE rb_node_set)
   return array;
 }
 
+static lxb_dom_node_t *
+nl_node_set_unwrap_node(VALUE rb_node)
+{
+  if (!rb_obj_is_kind_of(rb_node, cNokolexborNode) || rb_obj_is_kind_of(rb_node, cNokolexborNodeSet)) {
+    rb_raise(rb_eArgError, "node must be a Nokolexbor::Node");
+  }
+  return nl_rb_node_unwrap(rb_node);
+}
+
 static VALUE
 nl_node_set_allocate(VALUE klass)
 {
@@ -88,7 +97,7 @@ static VALUE
 nl_node_set_push(VALUE self, VALUE rb_node)
 {
   lexbor_array_t *array = nl_rb_node_set_unwrap(self);
-  lxb_dom_node_t *node = nl_rb_node_unwrap(rb_node);
+  lxb_dom_node_t *node = nl_node_set_unwrap_node(rb_node);
 
   lxb_status_t status = lexbor_array_push_unique(array, node);
   if (status != LXB_STATUS_OK && status != LXB_STATUS_STOPPED) {
@@ -112,7 +121,7 @@ static VALUE
 nl_node_set_delete(VALUE self, VALUE rb_node)
 {
   lexbor_array_t *array = nl_rb_node_set_unwrap(self);
-  lxb_dom_node_t *node = nl_rb_node_unwrap(rb_node);
+  lxb_dom_node_t *node = nl_node_set_unwrap_node(rb_node);
 
   size_t i;
   for (i = 0; i < array->length; i++)
@@ -138,7 +147,7 @@ static VALUE
 nl_node_set_is_include(VALUE self, VALUE rb_node)
 {
   lexbor_array_t *array = nl_rb_node_set_unwrap(self);
-  lxb_dom_node_t *node = nl_rb_node_unwrap(rb_node);
+  lxb_dom_node_t *node = nl_node_set_unwrap_node(rb_node);
 
   for (size_t i = 0; i < array->length; i++)
     if (array->list[i] == node) {
