@@ -123,6 +123,30 @@ describe Nokolexbor::Document do
       end
     end
 
+    describe 'with binary encoding' do
+      before do
+        @html_utf8 = '<html><head></head><body><div title="你好">世界！</div></body></html>'
+      end
+
+      it 'reads the bytes of a binary string as utf-8' do
+        html = @html_utf8.b
+        doc = Nokolexbor::Document.parse(html)
+        _(doc.to_html).must_equal @html_utf8
+        _(doc.at_css('div')['title']).must_equal '你好'
+        _(html.encoding).must_equal Encoding::BINARY
+      end
+
+      it 'reads the bytes of a binary io as utf-8' do
+        doc = Nokolexbor::Document.parse(StringIO.new(@html_utf8.b))
+        _(doc.at_css('div').text).must_equal '世界！'
+      end
+
+      it 'replaces invalid bytes with �' do
+        doc = Nokolexbor::Document.parse("<div>\xF0世界</div>".b)
+        _(doc.at_css('div').text).must_equal '�世界'
+      end
+    end
+
     describe 'with invalid bytes' do
       it 'replaces invalid characters with �' do
         html = +"<div>\xF0</div>"

@@ -154,8 +154,16 @@ module Nokolexbor
         html = string_or_io.read
       end
 
-      if html.respond_to?(:encoding) && html.encoding != Encoding::UTF_8
-        html = html.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
+      if html.respond_to?(:encoding)
+        if html.encoding == Encoding::BINARY
+          # Binary strings, such as an HTTP response body or a file read in
+          # binary mode, have no encoding to convert from. Read their bytes
+          # as UTF-8, the encoding the parser works in.
+          html = html.dup.force_encoding(Encoding::UTF_8)
+          html.scrub! unless html.valid_encoding?
+        elsif html.encoding != Encoding::UTF_8
+          html = html.encode(Encoding::UTF_8, invalid: :replace, undef: :replace)
+        end
       end
 
       parse_native(html)
