@@ -22,6 +22,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Cache right-to-left selector entry chains and evaluate tokens inside each compound selector left-to-right in Lexbor's `:is()`, `:not()`, and `:current()` matcher, fixing the `v0.8.0` performance regression on selectors combining cheap filters with `:has()`. ([#56](https://github.com/serpapi/nokolexbor/pull/56))
 
+### Fixed
+
+- Skip broken `cmake` executables on `PATH` (such as MSYS2's `cmake` on Windows Ruby 3.1) when building Lexbor from source. ([#60](https://github.com/serpapi/nokolexbor/pull/60))
+
 ## [0.8.0] - 2026-07-24
 
 ### Added

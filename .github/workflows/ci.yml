@@ -95,8 +95,8 @@ jobs:
       with:
         name: gem
     - name: Install gem
-      run: |
-        gem install *.gem
-        bundle install
+      run: gem install *.gem
+    - name: Install dependencies
+      run: bundle install
     - name: Run tests
       run: rake test:gem # don't use bundle exec as it will load this library by default
