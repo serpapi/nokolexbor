@@ -26,6 +26,17 @@ free_xml_xpath_context(xmlXPathContextPtr ctx)
   nl_xmlXPathFreeContext(ctx);
 }
 
+static const rb_data_type_t nl_xpath_context_type = {
+    "Nokolexbor::XPathContext",
+    {
+        0,
+        (RUBY_DATA_FUNC)free_xml_xpath_context,
+    },
+    0,
+    0,
+    RUBY_TYPED_FREE_IMMEDIATELY,
+};
+
 /* find a CSS class in an HTML element's `class` attribute */
 static const xmlChar *
 builtin_css_class(const xmlChar *str, const xmlChar *val)
@@ -129,7 +140,7 @@ static VALUE
 nl_xpath_context_register_ns(VALUE self, VALUE prefix, VALUE uri)
 {
   xmlXPathContextPtr ctx;
-  Data_Get_Struct(self, xmlXPathContext, ctx);
+  TypedData_Get_Struct(self, xmlXPathContext, &nl_xpath_context_type, ctx);
 
   nl_xmlXPathRegisterNs(ctx,
                         (const xmlChar *)StringValueCStr(prefix),
@@ -148,7 +159,7 @@ nl_xpath_context_register_variable(VALUE self, VALUE name, VALUE value)
 {
   xmlXPathContextPtr ctx;
   xmlXPathObjectPtr xmlValue;
-  Data_Get_Struct(self, xmlXPathContext, ctx);
+  TypedData_Get_Struct(self, xmlXPathContext, &nl_xpath_context_type, ctx);
 
   xmlValue = nl_xmlXPathNewCString(StringValueCStr(value));
 
@@ -272,7 +283,7 @@ nl_xpath_context_evaluate(int argc, VALUE *argv, VALUE self)
   xmlChar *query;
   VALUE errors = rb_ary_new();
 
-  Data_Get_Struct(self, xmlXPathContext, ctx);
+  TypedData_Get_Struct(self, xmlXPathContext, &nl_xpath_context_type, ctx);
 
   if (rb_scan_args(argc, argv, "11", &search_path, &xpath_handler) == 1) {
     xpath_handler = Qnil;
@@ -333,7 +344,7 @@ nl_xpath_context_new(VALUE klass, VALUE rb_node)
   nl_xmlXPathRegisterFuncNS(ctx, (const xmlChar *)"local-name-is", NOKOGIRI_BUILTIN_URI,
                             xpath_builtin_local_name_is);
 
-  self = Data_Wrap_Struct(klass, 0, free_xml_xpath_context, ctx);
+  self = TypedData_Wrap_Struct(klass, &nl_xpath_context_type, ctx);
   rb_iv_set(self, "@document", nl_rb_document_get(rb_node));
 
   return self;

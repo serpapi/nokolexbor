@@ -2,6 +2,7 @@
 
 extern VALUE mNokolexbor;
 extern VALUE cNokolexborNode;
+extern VALUE cNokolexborXpathContext;
 VALUE cNokolexborNodeSet;
 extern rb_data_type_t nl_document_type;
 
@@ -43,6 +44,12 @@ nl_rb_node_set_unwrap(VALUE rb_node_set)
   lexbor_array_t *array;
   TypedData_Get_Struct(rb_node_set, lexbor_array_t, &nl_node_set_type, array);
   return array;
+}
+
+static bool
+nl_is_non_node_data(VALUE rb_obj)
+{
+  return RTEST(rb_obj_is_kind_of(rb_obj, cNokolexborXpathContext)) || (RB_TYPE_P(rb_obj, T_DATA) && !RTYPEDDATA_P(rb_obj));
 }
 
 static VALUE
@@ -88,6 +95,9 @@ static VALUE
 nl_node_set_push(VALUE self, VALUE rb_node)
 {
   lexbor_array_t *array = nl_rb_node_set_unwrap(self);
+  if (nl_is_non_node_data(rb_node)) {
+    return self;
+  }
   lxb_dom_node_t *node = nl_rb_node_unwrap(rb_node);
 
   lxb_status_t status = lexbor_array_push_unique(array, node);
@@ -112,6 +122,9 @@ static VALUE
 nl_node_set_delete(VALUE self, VALUE rb_node)
 {
   lexbor_array_t *array = nl_rb_node_set_unwrap(self);
+  if (nl_is_non_node_data(rb_node)) {
+    return Qnil;
+  }
   lxb_dom_node_t *node = nl_rb_node_unwrap(rb_node);
 
   size_t i;
@@ -138,6 +151,9 @@ static VALUE
 nl_node_set_is_include(VALUE self, VALUE rb_node)
 {
   lexbor_array_t *array = nl_rb_node_set_unwrap(self);
+  if (nl_is_non_node_data(rb_node)) {
+    return Qfalse;
+  }
   lxb_dom_node_t *node = nl_rb_node_unwrap(rb_node);
 
   for (size_t i = 0; i < array->length; i++)

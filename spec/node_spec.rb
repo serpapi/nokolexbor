@@ -892,6 +892,12 @@ HTML
       @root = @doc.at_css('div')
     end
 
+    it 'raises when the context is not a node' do
+      [nil, 'div', @doc.css('div'), Nokolexbor::XPathContext.new(@doc)].each do |object|
+        _{ Nokolexbor::XPathContext.new(object) }.must_raise TypeError
+      end
+    end
+
     it 'basic usage' do
       _(@root.xpath('./h1').size).must_equal 1
       _(@root.xpath('.//h1').size).must_equal 2

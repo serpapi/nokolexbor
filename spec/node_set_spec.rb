@@ -116,6 +116,29 @@ describe Nokolexbor::NodeSet do
     _(@nodes.include?(Nokolexbor::Node.new('div', @nodes[0].document))).must_equal false
   end
 
+  describe 'with an XPathContext' do
+    before do
+      @context = Nokolexbor::XPathContext.new(@nodes[0].document)
+    end
+
+    it 'is not included' do
+      _(@nodes.include?(@context)).must_equal false
+    end
+
+    it 'deletes nothing' do
+      size = @nodes.size
+      _(@nodes.delete(@context)).must_be_nil
+      _(@nodes.size).must_equal size
+    end
+
+    it 'is ignored when pushed' do
+      size = @nodes.size
+      _(@nodes.push(@context)).must_be_same_as @nodes
+      _(@nodes << @context).must_be_same_as @nodes
+      _(@nodes.size).must_equal size
+    end
+  end
+
   it 'is enumerable' do
     _(@nodes.map {|n| n['class']}.join).must_equal 'abcdef'
   end
