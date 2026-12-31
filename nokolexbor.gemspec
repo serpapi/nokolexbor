@@ -36,4 +36,5 @@ Gem::Specification.new do |spec|
   spec.add_development_dependency "rake-compiler", "~> 1.0"
   spec.add_development_dependency "minitest", "~> 5.0"
   spec.metadata["msys2_mingw_dependencies"] = "cmake"
+  spec.metadata["changelog_uri"] = "https://github.com/serpapi/nokolexbor/blob/master/CHANGELOG.md"
 end

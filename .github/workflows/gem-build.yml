@@ -22,10 +22,10 @@ jobs:
     - uses: actions/checkout@v6
       with:
         submodules: true
-    - name: Set up Ruby 4.0
+    - name: Set up Ruby 4.1
       uses: ruby/setup-ruby@v1
       with:
-        ruby-version: '4.0'
+        ruby-version: '4.1'
     - name: Build gem
       run: gem build *.gemspec
     - name: Run tests
@@ -49,7 +49,7 @@ jobs:
       contents: read
       packages: write
     container:
-      image: "ghcr.io/rake-compiler/rake-compiler-dock-image:1.11.0-mri-${{ matrix.platform }}"
+      image: "ghcr.io/rake-compiler/rake-compiler-dock-image:1.13.0-mri-${{ matrix.platform }}"
     steps:
     - uses: actions/checkout@v6
       with:

@@ -116,6 +116,18 @@ describe Nokolexbor::NodeSet do
     _(@nodes.include?(Nokolexbor::Node.new('div', @nodes[0].document))).must_equal false
   end
 
+  it 'raises when the argument is not a node' do
+    size = @nodes.size
+    context = Nokolexbor::XPathContext.new(@nodes[0].document)
+    [nil, 'div', 1, @nodes, context].each do |arg|
+      %i[push << include? delete].each do |method|
+        error = _{ @nodes.public_send(method, arg) }.must_raise ArgumentError
+        _(error.message).must_equal 'node must be a Nokolexbor::Node'
+      end
+    end
+    _(@nodes.size).must_equal size
+  end
+
   it 'is enumerable' do
     _(@nodes.map {|n| n['class']}.join).must_equal 'abcdef'
   end

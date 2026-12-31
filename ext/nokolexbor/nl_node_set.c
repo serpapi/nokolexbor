@@ -45,6 +45,15 @@ nl_rb_node_set_unwrap(VALUE rb_node_set)
   return array;
 }
 
+static lxb_dom_node_t *
+nl_node_set_unwrap_node(VALUE rb_node)
+{
+  if (!rb_obj_is_kind_of(rb_node, cNokolexborNode) || rb_obj_is_kind_of(rb_node, cNokolexborNodeSet)) {
+    rb_raise(rb_eArgError, "node must be a Nokolexbor::Node");
+  }
+  return nl_rb_node_unwrap(rb_node);
+}
+
 static VALUE
 nl_node_set_allocate(VALUE klass)
 {
@@ -88,7 +97,7 @@ static VALUE
 nl_node_set_push(VALUE self, VALUE rb_node)
 {
   lexbor_array_t *array = nl_rb_node_set_unwrap(self);
-  lxb_dom_node_t *node = nl_rb_node_unwrap(rb_node);
+  lxb_dom_node_t *node = nl_node_set_unwrap_node(rb_node);
 
   lxb_status_t status = lexbor_array_push_unique(array, node);
   if (status != LXB_STATUS_OK && status != LXB_STATUS_STOPPED) {
@@ -112,7 +121,7 @@ static VALUE
 nl_node_set_delete(VALUE self, VALUE rb_node)
 {
   lexbor_array_t *array = nl_rb_node_set_unwrap(self);
-  lxb_dom_node_t *node = nl_rb_node_unwrap(rb_node);
+  lxb_dom_node_t *node = nl_node_set_unwrap_node(rb_node);
 
   size_t i;
   for (i = 0; i < array->length; i++)
@@ -138,7 +147,7 @@ static VALUE
 nl_node_set_is_include(VALUE self, VALUE rb_node)
 {
   lexbor_array_t *array = nl_rb_node_set_unwrap(self);
-  lxb_dom_node_t *node = nl_rb_node_unwrap(rb_node);
+  lxb_dom_node_t *node = nl_node_set_unwrap_node(rb_node);
 
   for (size_t i = 0; i < array->length; i++)
     if (array->list[i] == node) {
@@ -148,47 +157,49 @@ nl_node_set_is_include(VALUE self, VALUE rb_node)
   return Qfalse;
 }
 
+#ifndef HAVE_RB_LEN_T
+typedef long rb_len_t;
+#define NUM2LEN NUM2LONG
+#define FIX2LEN FIX2LONG
+#endif
+
 static VALUE
-nl_node_set_index_at(VALUE self, long offset)
+nl_node_set_index_at(VALUE self, rb_len_t offset)
 {
   lexbor_array_t *array = nl_rb_node_set_unwrap(self);
-  if (offset >= (long)array->length || abs((int)offset) > (long)array->length) {
+  if (offset < 0) {
+    offset += (rb_len_t)array->length;
+  }
+  if (offset < 0 || (size_t)offset >= array->length) {
     return Qnil;
   }
 
-  if (offset < 0) {
-    offset += array->length;
-  }
-
-  lxb_dom_node_t *node = lexbor_array_get(array, offset);
+  lxb_dom_node_t *node = lexbor_array_get(array, (size_t)offset);
   return nl_rb_node_create(node, nl_rb_document_get(self));
 }
 
 static VALUE
-nl_node_set_subseq(VALUE self, long beg, long len)
+nl_node_set_subseq(VALUE self, rb_len_t beg, rb_len_t len)
 {
   lexbor_array_t *old_array = nl_rb_node_set_unwrap(self);
 
-  if (beg > (long)old_array->length) {
-    return Qnil;
-  }
-  if (beg < 0 || len < 0) {
+  if (beg < 0 || len < 0 || (size_t)beg > old_array->length) {
     return Qnil;
   }
 
-  if ((beg + len) > (long)old_array->length) {
-    len = old_array->length - beg;
+  if ((size_t)len > old_array->length - (size_t)beg) {
+    len = (rb_len_t)(old_array->length - (size_t)beg);
   }
 
   lexbor_array_t *new_array = lexbor_array_create();
   if (len > 0) {
-    lxb_status_t status = lexbor_array_init(new_array, len);
+    lxb_status_t status = lexbor_array_init(new_array, (size_t)len);
     if (status != LXB_STATUS_OK) {
       nl_raise_lexbor_error(status);
     }
   }
 
-  for (long j = beg; j < beg + len; ++j) {
+  for (rb_len_t j = beg; j < beg + len; ++j) {
     lxb_status_t status = lexbor_array_push(new_array, old_array->list[j]);
     if (status != LXB_STATUS_OK) {
       nl_raise_lexbor_error(status);
@@ -213,15 +224,15 @@ static VALUE
 nl_node_set_slice(int argc, VALUE *argv, VALUE self)
 {
   VALUE arg;
-  long beg, len;
+  rb_len_t beg, len;
 
   lexbor_array_t *array = nl_rb_node_set_unwrap(self);
 
   if (argc == 2) {
-    beg = NUM2LONG(argv[0]);
-    len = NUM2LONG(argv[1]);
+    beg = NUM2LEN(argv[0]);
+    len = NUM2LEN(argv[1]);
     if (beg < 0) {
-      beg += array->length;
+      beg += (rb_len_t)array->length;
     }
     return nl_node_set_subseq(self, beg, len);
   }
@@ -232,11 +243,11 @@ nl_node_set_slice(int argc, VALUE *argv, VALUE self)
   arg = argv[0];
 
   if (FIXNUM_P(arg)) {
-    return nl_node_set_index_at(self, FIX2LONG(arg));
+    return nl_node_set_index_at(self, FIX2LEN(arg));
   }
 
   /* if arg is Range */
-  switch (rb_range_beg_len(arg, &beg, &len, array->length, 0)) {
+  switch (rb_range_beg_len(arg, &beg, &len, (rb_len_t)array->length, 0)) {
   case Qfalse:
     break;
   case Qnil:
@@ -245,7 +256,7 @@ nl_node_set_slice(int argc, VALUE *argv, VALUE self)
     return nl_node_set_subseq(self, beg, len);
   }
 
-  return nl_node_set_index_at(self, NUM2LONG(arg));
+  return nl_node_set_index_at(self, NUM2LEN(arg));
 }
 
 /**
