@@ -9,28 +9,34 @@ def windows?
   RbConfig::CONFIG["target_os"].match?(/mingw|mswin/)
 end
 
+def which_all(cmd)
+  exts = ENV['PATHEXT'] ? ENV['PATHEXT'].split(';') : ['']
+  ENV['PATH'].split(File::PATH_SEPARATOR).product(exts)
+    .map { |path, ext| File.join(path, "#{cmd}#{ext}") }
+    .select { |exe| File.executable?(exe) }
+end
+
 # From: https://stackoverflow.com/questions/2108727
 # Cross-platform way of finding an executable in the $PATH.
 #
 #   which('ruby') #=> /usr/bin/ruby
 def which(cmd)
-  exts = ENV['PATHEXT'] ? ENV['PATHEXT'].split(';') : ['']
-  ENV['PATH'].split(File::PATH_SEPARATOR).each do |path|
-    exts.each { |ext|
-      exe = File.join(path, "#{cmd}#{ext}")
-      return exe if File.executable? exe
-    }
-  end
-  return nil
+  which_all(cmd).first
 end
 
-if !find_executable('cmake')
-  abort "ERROR: CMake is required to build Lexbor."
+CMAKE = which_all('cmake').find do |exe|
+  system(exe, '--version', out: File::NULL, err: File::NULL)
 end
+
+if !CMAKE
+  abort "ERROR: A working CMake is required to build Lexbor."
+end
+
+puts "using cmake: #{CMAKE}"
 
 cmake_flags = [ ENV["CMAKE_FLAGS"] ]
 
-cmake_version_full = `cmake --version`
+cmake_version_full = `"#{CMAKE}" --version`
 unless cmake_version_full.empty?
   cmake_version = cmake_version_full[/cmake version ([0-9\.]+)/, 1]
   if Gem::Version.new(cmake_version) >= Gem::Version.new('4.0')
@@ -84,7 +90,7 @@ end
 def self.run_cmake(timeout, args)
   # Set to process group so we can kill it and its children
   pgroup = (windows? && !ENV['NOKOLEXBOR_CROSS_COMPILE']) ? :new_pgroup : :pgroup
-  pid = Process.spawn("cmake #{args}", pgroup => true)
+  pid = Process.spawn("\"#{CMAKE}\" #{args}", pgroup => true)
 
   Timeout.timeout(timeout) do
     Process.waitpid(pid)
