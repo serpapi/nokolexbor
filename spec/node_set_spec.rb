@@ -131,10 +131,10 @@ describe Nokolexbor::NodeSet do
       _(@nodes.size).must_equal size
     end
 
-    it 'is ignored when pushed' do
+    it 'raises when pushed' do
       size = @nodes.size
-      _(@nodes.push(@context)).must_be_same_as @nodes
-      _(@nodes << @context).must_be_same_as @nodes
+      _{ @nodes.push(@context) }.must_raise TypeError
+      _{ @nodes << @context }.must_raise TypeError
       _(@nodes.size).must_equal size
     end
   end

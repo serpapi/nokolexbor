@@ -95,9 +95,6 @@ static VALUE
 nl_node_set_push(VALUE self, VALUE rb_node)
 {
   lexbor_array_t *array = nl_rb_node_set_unwrap(self);
-  if (nl_is_non_node_data(rb_node)) {
-    return self;
-  }
   lxb_dom_node_t *node = nl_rb_node_unwrap(rb_node);
 
   lxb_status_t status = lexbor_array_push_unique(array, node);
