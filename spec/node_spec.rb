@@ -932,6 +932,22 @@ HTML
       _(doc.xpath('//@id[parent::*]').size).must_equal 1
       _(doc.xpath('//@id/self::node()').size).must_equal 1
     end
+
+    it 'returns strings' do
+      _(@root.xpath('string(.//h1[@class="inner"])')).must_equal 'Text'
+      _(@root.xpath('string(.//missing)')).must_equal ''
+      _(@root.xpath('concat("é", "ü")')).must_equal 'éü'
+    end
+
+    it 'returns numbers' do
+      _(@root.xpath('count(.//h1)')).must_equal 2.0
+      _(@root.xpath('number("abc")').nan?).must_equal true
+    end
+
+    it 'returns booleans' do
+      _(@root.xpath('boolean(.//h1)')).must_equal true
+      _(@root.xpath('boolean(.//missing)')).must_equal false
+    end
   end
 
   describe "Element" do
